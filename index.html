@@ -112,21 +112,113 @@ function turn(s, d) {
   s.next = d;
 }
 
-// Add a new head in the direction we are going. Drop the tail.
-function moveSnake(s) {
+// Part 3: apples, growing and crashes.
+// An apple grows the snake that eats it. The tail stays put for one tick.
+// A wall or any snake cell is a crash. The first crash ends the round.
+var APPLE = '#ff3b3b';
+var LEAF = '#7ddc4f';
+var apples = [];
+var over = false;
+
+// Is this cell empty? Not an apple and not any snake.
+function cellFree(x, y) {
+  for (var a = 0; a < apples.length; a++) {
+    if (apples[a].x === x && apples[a].y === y) return false;
+  }
+  for (var i = 0; i < snakes.length; i++) {
+    var b = snakes[i].body;
+    for (var k = 0; k < b.length; k++) {
+      if (b[k].x === x && b[k].y === y) return false;
+    }
+  }
+  return true;
+}
+
+// Put an apple on a random empty cell inside the walls.
+function spawnApple() {
+  for (var tries = 0; tries < 500; tries++) {
+    var x = 1 + Math.floor(Math.random() * (COLS - 2));
+    var y = 1 + Math.floor(Math.random() * (ROWS - 2));
+    if (cellFree(x, y)) {
+      apples.push({x: x, y: y});
+      return;
+    }
+  }
+}
+
+// Each apple is a red square with a little green leaf.
+function drawApples() {
+  for (var i = 0; i < apples.length; i++) {
+    var a = apples[i];
+    drawCell(a.x, a.y, APPLE);
+    ctx.fillStyle = LEAF;
+    ctx.fillRect(a.x * CELL + 9, a.y * CELL + 2, 4, 3);
+  }
+}
+
+// If an apple is on this cell, eat it and make a new one. Returns true if eaten.
+function eatApple(x, y) {
+  for (var i = 0; i < apples.length; i++) {
+    if (apples[i].x === x && apples[i].y === y) {
+      apples.splice(i, 1);
+      spawnApple();
+      return true;
+    }
+  }
+  return false;
+}
+
+// Step one snake. The new head goes on the front.
+// The tail only drops if we did not eat.
+function stepSnake(s) {
   if (s.next) s.dir = s.next;
   s.next = null;
   var head = s.body[0];
-  s.body.unshift({x: head.x + s.dir.x, y: head.y + s.dir.y});
-  s.body.pop();
+  var nh = {x: head.x + s.dir.x, y: head.y + s.dir.y};
+  s.body.unshift(nh);
+  if (!eatApple(nh.x, nh.y)) s.body.pop();
+}
+
+// Crash if the head is in a wall or on any snake body.
+// Your own head does not count against you, only the cells after it.
+function crashed(i) {
+  var h = snakes[i].body[0];
+  if (h.x <= 0 || h.y <= 0 || h.x >= COLS - 1 || h.y >= ROWS - 1) return true;
+  for (var j = 0; j < snakes.length; j++) {
+    var b = snakes[j].body;
+    var start = (j === i) ? 1 : 0;
+    for (var k = start; k < b.length; k++) {
+      if (b[k].x === h.x && b[k].y === h.y) return true;
+    }
+  }
+  return false;
 }
 
 function tick() {
+  if (over) return;
   for (var i = 0; i < snakes.length; i++) {
-    moveSnake(snakes[i]);
+    stepSnake(snakes[i]);
+  }
+  for (var j = 0; j < snakes.length; j++) {
+    if (crashed(j)) over = true;
   }
   draw();
+  drawApples();
+  if (over) {
+    // Part 4 will say who won. For now it just says the crash happened.
+    ctx.fillStyle = '#000';
+    ctx.fillRect(56, 100, 208, 40);
+    ctx.fillStyle = '#fff';
+    ctx.font = '12px monospace';
+    ctx.fillText('CRASH! ROUND OVER', 68, 124);
+  }
 }
+
+// Two apples to start with.
+spawnApple();
+spawnApple();
+draw();
+drawApples();
 
 document.addEventListener('keydown', function(e) {
   var k = (e.key.length === 1) ? e.key.toLowerCase() : e.key;
