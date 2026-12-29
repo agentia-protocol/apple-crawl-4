@@ -200,19 +200,60 @@ function tick() {
     stepSnake(snakes[i]);
   }
   for (var j = 0; j < snakes.length; j++) {
-    if (crashed(j)) over = true;
+    crashes[j] = crashed(j);
+    if (crashes[j]) over = true;
   }
   draw();
   drawApples();
-  if (over) {
-    // Part 4 will say who won. For now it just says the crash happened.
-    ctx.fillStyle = '#000';
-    ctx.fillRect(56, 100, 208, 40);
-    ctx.fillStyle = '#fff';
-    ctx.font = '12px monospace';
-    ctx.fillText('CRASH! ROUND OVER', 68, 124);
-  }
+  if (over) showWinner(crashes);
 }
+
+// Part 4: who won. Both crashed on the same tick is a draw.
+// If only one crashed, the other snake wins.
+var crashes = [false, false];
+var winner = '';
+
+function showWinner(crashes) {
+  if (crashes[0] && crashes[1]) {
+    winner = 'DRAW!';
+  } else if (crashes[0]) {
+    winner = snakes[1].name.toUpperCase() + ' WINS!';
+  } else {
+    winner = snakes[0].name.toUpperCase() + ' WINS!';
+  }
+  ctx.fillStyle = '#000';
+  ctx.fillRect(40, 96, 240, 48);
+  ctx.fillStyle = '#fff';
+  ctx.font = '12px monospace';
+  ctx.fillText('CRASH! ROUND OVER', 56, 112);
+  ctx.fillStyle = '#ffe066';
+  ctx.fillText(winner, 56, 127);
+  ctx.fillStyle = '#aaa';
+  ctx.fillText('ENTER: PLAY AGAIN', 56, 141);
+}
+
+// Restart: Enter starts a new round, but only once the last one is over.
+// Snakes go back to their start cells and two new apples appear.
+function resetRound() {
+  snakes[0].body = [{x:4,y:7},{x:3,y:7},{x:2,y:7}];
+  snakes[0].dir = {x:1, y:0};
+  snakes[0].next = null;
+  snakes[1].body = [{x:15,y:7},{x:16,y:7},{x:17,y:7}];
+  snakes[1].dir = {x:-1, y:0};
+  snakes[1].next = null;
+  apples = [];
+  spawnApple();
+  spawnApple();
+  over = false;
+  crashes = [false, false];
+  winner = '';
+  draw();
+  drawApples();
+}
+
+document.addEventListener('keydown', function(e) {
+  if (over && e.key === 'Enter') resetRound();
+});
 
 // Two apples to start with.
 spawnApple();
